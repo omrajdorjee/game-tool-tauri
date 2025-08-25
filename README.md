@@ -67,26 +67,80 @@ game-tool/
 ## Installation & Development
 
 ### Prerequisites
-- Node.js 18+
-- Rust (latest stable)
-- Windows (for Windows-specific features)
+- **Node.js 18+** - [Download here](https://nodejs.org/)
+- **Rust (latest stable)** - [Install via rustup](https://rustup.rs/)
+- **Windows** (for Windows-specific features like Steam detection)
+- **Git** - [Download here](https://git-scm.com/)
 
-### Setup
-1. **Clone and install dependencies**:
+### Quick Start Commands
+
+After cloning this repository, you have two options:
+
+#### Option 1: Automated Setup (Recommended)
+
+**Windows:**
+```bash
+# Make the batch file executable and run it
+setup.bat
+```
+
+**macOS/Linux:**
+```bash
+# Make the script executable and run it
+chmod +x setup.sh
+./setup.sh
+```
+
+#### Option 2: Manual Setup
+
+1. **Clone the repository**:
    ```bash
-   cd game-tool
+   git clone https://github.com/omrajdorjee/game-tool-tauri.git
+   cd game-tool-tauri
+   ```
+
+2. **Install Node.js dependencies**:
+   ```bash
    npm install
    ```
 
-2. **Run in development mode**:
+3. **Install Rust (if not already installed)**:
+   ```bash
+   # On Windows, download and run rustup-init.exe from https://rustup.rs/
+   # Or use winget:
+   winget install Rustlang.Rustup
+   ```
+
+4. **Verify Rust installation**:
+   ```bash
+   rustc --version
+   cargo --version
+   ```
+
+5. **Run in development mode**:
    ```bash
    npm run tauri dev
    ```
 
-3. **Build for production**:
-   ```bash
-   npm run tauri build
-   ```
+### Alternative Commands
+
+- **Build for production**:
+  ```bash
+  npm run tauri build
+  ```
+
+- **Run frontend only (for UI development)**:
+  ```bash
+  npm run dev
+  ```
+
+- **Clean build cache**:
+  ```bash
+  # Clean Rust build cache
+  cd src-tauri && cargo clean && cd ..
+  # Clean Node modules
+  rm -rf node_modules && npm install
+  ```
 
 ## Usage
 
@@ -154,6 +208,48 @@ The overlay displays simulated game statistics that update in real-time:
 This project is for educational and personal use. Ensure compliance with game publishers' terms of service when hooking into game processes.
 
 ## Troubleshooting
+
+### Setup Issues
+
+**Node.js not found**:
+```bash
+# Check if Node.js is installed
+node --version
+npm --version
+
+# If not installed, download from https://nodejs.org/
+```
+
+**Rust not found**:
+```bash
+# Check if Rust is installed
+rustc --version
+cargo --version
+
+# If not installed:
+# Windows: Download from https://rustup.rs/ or use winget install Rustlang.Rustup
+# macOS/Linux: curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+```
+
+**Tauri CLI issues**:
+```bash
+# Install Tauri CLI globally if needed
+npm install -g @tauri-apps/cli
+
+# Or use npx instead of npm run
+npx tauri dev
+```
+
+**Port 1420 already in use**:
+```bash
+# Kill existing processes
+taskkill /F /IM node.exe
+# Or change the port in vite.config.js
+```
+
+**Windows Defender/Antivirus blocking build**:
+- Add the project folder to your antivirus exclusions
+- Particularly the `src-tauri/target/` folder
 
 ### Common Issues
 - **Port 1420 already in use**: Stop other Tauri/Vite processes
