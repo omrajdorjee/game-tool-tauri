@@ -7,11 +7,29 @@
   box-sizing: border-box;
 }
 
+html {
+  pointer-events: none; /* Allow clicks to pass through the HTML root */
+}
+
 body {
   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  background: #1a1a1a;
+  background: transparent;
   color: #ffffff;
   overflow: hidden;
+  pointer-events: none; /* Make body click-through */
+}
+
+/* App container styles for click-through */
+#root {
+  height: 100vh;
+  width: 100vw;
+  pointer-events: none;
+}
+
+.app {
+  height: 100%;
+  width: 100%;
+  pointer-events: none;
 }
 
 /* Launcher Styles */
@@ -19,6 +37,7 @@ body {
   display: flex;
   height: 100vh;
   background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+  pointer-events: all; /* Make launcher interactive */
 }
 
 .launcher-sidebar {
@@ -257,29 +276,41 @@ body {
 }
 
 /* Overlay Styles */
-.overlay {
+.overlay-container {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.3);
-  backdrop-filter: blur(5px);
+  width: 100vw;
+  height: 100vh;
   z-index: 1000;
-  pointer-events: none;
+  pointer-events: none; /* Container allows click-through by default */
+}
+
+.overlay-background {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(29, 165, 136, 0.541); /* Subtle dim background */
+  pointer-events: none; /* Background always allows click-through */
 }
 
 .overlay-hud {
   position: absolute;
-  top: 50px;
-  left: 50px;
-  background: rgba(0, 0, 0, 0.8);
+  background: rgba(0, 0, 0, 0.85);
   border-radius: 15px;
   padding: 25px;
   border: 2px solid rgba(255, 255, 255, 0.1);
   backdrop-filter: blur(10px);
   min-width: 350px;
+  max-width: 400px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+  overflow: visible;
+  pointer-events: none; /* Start with click-through, will be toggled by JS */
+  transition: pointer-events 0.1s ease;
 }
 
 .hud-header {
@@ -298,18 +329,25 @@ body {
 }
 
 .hud-close {
-  background: none;
-  border: none;
+  background: rgba(255, 0, 0, 0.1);
+  border: 1px solid rgba(255, 0, 0, 0.3);
   color: #ffffff;
   cursor: pointer;
-  padding: 5px;
-  border-radius: 4px;
-  transition: background 0.3s ease;
+  padding: 8px;
+  border-radius: 6px;
+  transition: all 0.3s ease;
   pointer-events: all;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
 }
 
 .hud-close:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 0, 0, 0.3);
+  border-color: rgba(255, 0, 0, 0.6);
+  transform: scale(1.1);
 }
 
 .stat-row {

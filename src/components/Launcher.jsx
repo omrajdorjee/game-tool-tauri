@@ -91,6 +91,44 @@ const Launcher = () => {
     }
   };
 
+  const updateOverlaySettings = async (newSettings) => {
+    const updatedSettings = { ...overlaySettings, ...newSettings };
+    setOverlaySettings(updatedSettings);
+    
+    // If overlay is currently enabled, update it with new settings
+    if (overlaySettings.enabled) {
+      try {
+        await invoke('update_overlay_settings', {
+          displayId: updatedSettings.display_id,
+          settings: updatedSettings
+        });
+      } catch (error) {
+        console.error('Error updating overlay settings:', error);
+      }
+    }
+  };
+
+  const testOverlay = async () => {
+    try {
+      // Create a temporary overlay for testing
+      await invoke('create_overlay_window', { 
+        displayId: overlaySettings.display_id, 
+        settings: overlaySettings 
+      });
+      
+      // Close it after 5 seconds
+      setTimeout(async () => {
+        try {
+          await invoke('close_overlay_window', { displayId: overlaySettings.display_id });
+        } catch (error) {
+          console.error('Error closing test overlay:', error);
+        }
+      }, 5000);
+    } catch (error) {
+      console.error('Error testing overlay:', error);
+    }
+  };
+
   const filteredGames = games.filter(game => 
     game.name.toLowerCase().includes(searchTerm.toLowerCase())
   );
@@ -299,7 +337,7 @@ const Launcher = () => {
                     <div className="toggle-slider"></div>
                   </div>
                   <span>Overlay {overlaySettings.enabled ? 'Enabled' : 'Disabled'}</span>
-                  <button className="btn btn-secondary">
+                  <button className="btn btn-secondary" onClick={testOverlay}>
                     <EyeIcon size={16} />
                     Test Overlay
                   </button>
@@ -318,7 +356,7 @@ const Launcher = () => {
                       }`}
                       onClick={() => {
                         setSelectedDisplay(display);
-                        setOverlaySettings(prev => ({ ...prev, display_id: display.id }));
+                        updateOverlaySettings({ display_id: display.id });
                       }}
                     >
                       <h4 className="display-name">
@@ -346,10 +384,9 @@ const Launcher = () => {
                       max="1"
                       step="0.1"
                       value={overlaySettings.opacity}
-                      onChange={(e) => setOverlaySettings(prev => ({ 
-                        ...prev, 
+                      onChange={(e) => updateOverlaySettings({ 
                         opacity: parseFloat(e.target.value) 
-                      }))}
+                      })}
                       style={{ width: '100%' }}
                     />
                   </div>
@@ -364,10 +401,9 @@ const Launcher = () => {
                       max="2"
                       step="0.1"
                       value={overlaySettings.scale}
-                      onChange={(e) => setOverlaySettings(prev => ({ 
-                        ...prev, 
+                      onChange={(e) => updateOverlaySettings({ 
                         scale: parseFloat(e.target.value) 
-                      }))}
+                      })}
                       style={{ width: '100%' }}
                     />
                   </div>
@@ -378,10 +414,9 @@ const Launcher = () => {
                     </label>
                     <select
                       value={overlaySettings.position}
-                      onChange={(e) => setOverlaySettings(prev => ({ 
-                        ...prev, 
+                      onChange={(e) => updateOverlaySettings({ 
                         position: e.target.value 
-                      }))}
+                      })}
                       style={{
                         background: 'rgba(0,0,0,0.6)',
                         border: '1px solid rgba(255,255,255,0.1)',

@@ -15,6 +15,45 @@ const Overlay = () => {
     score: 145230
   });
   const [isVisible, setIsVisible] = useState(true);
+  const [overlaySettings, setOverlaySettings] = useState({
+    opacity: 0.9,
+    scale: 1.0,
+    position: 'top-left'
+  });
+
+  useEffect(() => {
+    // Get overlay settings from window storage or URL params
+    const getOverlaySettings = async () => {
+      try {
+        // You can pass settings via URL parameters or localStorage
+        const urlParams = new URLSearchParams(window.location.search);
+        const settings = {
+          opacity: parseFloat(urlParams.get('opacity')) || 0.9,
+          scale: parseFloat(urlParams.get('scale')) || 1.0,
+          position: urlParams.get('position') || 'top-left'
+        };
+        setOverlaySettings(settings);
+      } catch (error) {
+        console.error('Error getting overlay settings:', error);
+      }
+    };
+
+    // Disable right-click context menu
+    const preventContextMenu = (e) => {
+      e.preventDefault();
+      return false;
+    };
+
+    // Add event listeners
+    document.addEventListener('contextmenu', preventContextMenu);
+    
+    getOverlaySettings();
+
+    // Cleanup
+    return () => {
+      document.removeEventListener('contextmenu', preventContextMenu);
+    };
+  }, []);
 
   useEffect(() => {
     // Update game stats periodically (simulate real-time data)
@@ -27,12 +66,71 @@ const Overlay = () => {
       }
     }, 2000);
 
-    return () => clearInterval(interval);
+    // Add keyboard shortcut for closing overlay (ESC key)
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        closeOverlay();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const closeOverlay = async () => {
-    const window = getCurrentWindow();
-    await window.close();
+    try {
+      console.log('Closing overlay window...'); // Debug log
+      
+      // First, hide the overlay visually
+      setIsVisible(false);
+      
+      // Then close the window
+      const window = getCurrentWindow();
+      await window.close();
+    } catch (error) {
+      console.error('Error closing overlay:', error);
+      // Ensure overlay is hidden even if window.close() fails
+      setIsVisible(false);
+    }
+  };
+
+  // Toggle click-through functionality
+  const toggleClickThrough = async (ignoreClicks) => {
+    try {
+      // Extract display ID from current URL or use default
+      const urlParams = new URLSearchParams(window.location.search);
+      const displayId = parseInt(urlParams.get('displayId')) || 0;
+      
+      await invoke('toggle_overlay_click_through', { 
+        displayId: displayId, 
+        ignoreClicks: ignoreClicks 
+      });
+    } catch (error) {
+      console.error('Error toggling click-through:', error);
+    }
+  };
+
+  // Handle mouse enter/leave on HUD for click-through management
+  const handleHudMouseEnter = () => {
+    // Enable interaction when hovering over HUD
+    toggleClickThrough(false); // Disable window-level click-through
+    const hudElement = document.querySelector('.overlay-hud');
+    if (hudElement) {
+      hudElement.style.pointerEvents = 'all'; // Enable CSS pointer events
+    }
+  };
+
+  const handleHudMouseLeave = () => {
+    // Disable interaction when not hovering over HUD
+    toggleClickThrough(true); // Enable window-level click-through
+    const hudElement = document.querySelector('.overlay-hud');
+    if (hudElement) {
+      hudElement.style.pointerEvents = 'none'; // Disable CSS pointer events
+    }
   };
 
   const getHealthColor = (health, maxHealth) => {
@@ -46,11 +144,51 @@ const Overlay = () => {
     return `${(health / maxHealth) * 100}%`;
   };
 
+  const getHudPosition = () => {
+    const baseSize = 350 * overlaySettings.scale;
+    const padding = 50;
+    
+    switch (overlaySettings.position) {
+      case 'top-left':
+        return { top: padding, left: padding };
+      case 'top-right':
+        return { top: padding, right: padding };
+      case 'bottom-left':
+        return { bottom: padding, left: padding };
+      case 'bottom-right':
+        return { bottom: padding, right: padding };
+      case 'center':
+        return { 
+          top: '50%', 
+          left: '50%', 
+          transform: 'translate(-50%, -50%)' 
+        };
+      default:
+        return { top: padding, left: padding };
+    }
+  };
+
   if (!isVisible) return null;
 
   return (
-    <div className="overlay">
-      <div className="overlay-hud">
+    <div className="overlay-container">
+      {/* Dim background that allows click-through */}
+      <div className="overlay-background"></div>
+      
+      {/* Interactive HUD menu */}
+      <div 
+        className="overlay-hud" 
+        onMouseEnter={handleHudMouseEnter}
+        onMouseLeave={handleHudMouseLeave}
+        style={{
+          ...getHudPosition(),
+          transform: `scale(${overlaySettings.scale}) ${getHudPosition().transform || ''}`,
+          transformOrigin: 'top left',
+          minWidth: `${350 * overlaySettings.scale}px`,
+          maxHeight: '90vh',
+          overflow: 'auto'
+        }}
+      >
         {/* Header */}
         <div className="hud-header">
           <h3 className="hud-title">Game Stats</h3>
@@ -167,7 +305,7 @@ const Overlay = () => {
           <div style={{
             width: '100%',
             height: '6px',
-            background: 'rgba(255, 255, 255, 0.1)',
+            background: 'rgba(255, 255, 255, 0.51)',
             borderRadius: '3px',
             overflow: 'hidden'
           }}>
@@ -193,7 +331,7 @@ const Overlay = () => {
           <div style={{
             width: '100%',
             height: '6px',
-            background: 'rgba(255, 255, 255, 0.1)',
+            background: 'rgba(6, 0, 59, 0.18)',
             borderRadius: '3px',
             overflow: 'hidden'
           }}>
