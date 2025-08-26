@@ -81,56 +81,32 @@ const Overlay = () => {
     };
   }, []);
 
-  const closeOverlay = async () => {
+  const closeOverlay = async (e) => {
     try {
+      // Prevent event from bubbling
+      if (e) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+      
       console.log('Closing overlay window...'); // Debug log
-      
-      // First, hide the overlay visually
-      setIsVisible(false);
-      
-      // Then close the window
-      const window = getCurrentWindow();
-      await window.close();
+      const params = new URLSearchParams(window.location.search);
+      const displayId = parseInt(params.get('display_id') || '0', 10);
+  await invoke('close_overlay_window', { displayId });
     } catch (error) {
       console.error('Error closing overlay:', error);
-      // Ensure overlay is hidden even if window.close() fails
-      setIsVisible(false);
+      // Fallback: close current HUD window only
+      try {
+        const w = getCurrentWindow();
+        await w.close();
+      } catch {}
     }
   };
 
-  // Toggle click-through functionality
-  const toggleClickThrough = async (ignoreClicks) => {
-    try {
-      // Extract display ID from current URL or use default
-      const urlParams = new URLSearchParams(window.location.search);
-      const displayId = parseInt(urlParams.get('displayId')) || 0;
-      
-      await invoke('toggle_overlay_click_through', { 
-        displayId: displayId, 
-        ignoreClicks: ignoreClicks 
-      });
-    } catch (error) {
-      console.error('Error toggling click-through:', error);
-    }
-  };
-
-  // Handle mouse enter/leave on HUD for click-through management
-  const handleHudMouseEnter = () => {
-    // Enable interaction when hovering over HUD
-    toggleClickThrough(false); // Disable window-level click-through
-    const hudElement = document.querySelector('.overlay-hud');
-    if (hudElement) {
-      hudElement.style.pointerEvents = 'all'; // Enable CSS pointer events
-    }
-  };
-
-  const handleHudMouseLeave = () => {
-    // Disable interaction when not hovering over HUD
-    toggleClickThrough(true); // Enable window-level click-through
-    const hudElement = document.querySelector('.overlay-hud');
-    if (hudElement) {
-      hudElement.style.pointerEvents = 'none'; // Disable CSS pointer events
-    }
+  // Handle button clicks to ensure they work properly
+  const handleCloseClick = (e) => {
+    console.log('Close button clicked!'); // Debug log
+    closeOverlay(e);
   };
 
   const getHealthColor = (health, maxHealth) => {
@@ -171,28 +147,31 @@ const Overlay = () => {
   if (!isVisible) return null;
 
   return (
-    <div className="overlay-container">
-      {/* Dim background that allows click-through */}
-      <div className="overlay-background"></div>
+    <>
+  {/* Background is a separate window; only HUD is rendered here */}
       
-      {/* Interactive HUD menu */}
-      <div 
-        className="overlay-hud" 
-        onMouseEnter={handleHudMouseEnter}
-        onMouseLeave={handleHudMouseLeave}
-        style={{
-          ...getHudPosition(),
-          transform: `scale(${overlaySettings.scale}) ${getHudPosition().transform || ''}`,
-          transformOrigin: 'top left',
-          minWidth: `${350 * overlaySettings.scale}px`,
-          maxHeight: '90vh',
-          overflow: 'auto'
-        }}
-      >
+      {/* HUD container - only for positioning the HUD */}
+      <div className="overlay-hud-container">
+        <div 
+          className="overlay-hud" 
+          style={{
+            ...getHudPosition(),
+            transform: `scale(${overlaySettings.scale}) ${getHudPosition().transform || ''}`,
+            transformOrigin: 'top left',
+            minWidth: `${350 * overlaySettings.scale}px`,
+            maxHeight: '90vh',
+            overflow: 'auto'
+          }}
+        >
         {/* Header */}
         <div className="hud-header">
           <h3 className="hud-title">Game Stats</h3>
-          <button className="hud-close" onClick={closeOverlay}>
+          <button 
+            className="hud-close" 
+            onClick={handleCloseClick}
+            onMouseDown={(e) => e.stopPropagation()}
+            title="Close Overlay"
+          >
             <XIcon size={18} />
           </button>
         </div>
@@ -344,7 +323,7 @@ const Overlay = () => {
           </div>
         </div>
 
-        {/* Timestamp */}
+        {/* Timestamp and Interaction Status */}
         <div style={{
           marginTop: '15px',
           padding: '10px 0',
@@ -353,10 +332,88 @@ const Overlay = () => {
           color: '#666',
           textAlign: 'center'
         }}>
-          Last Updated: {new Date().toLocaleTimeString()}
+          <div>Last Updated: {new Date().toLocaleTimeString()}</div>
+          <div style={{ 
+            marginTop: '5px', 
+            fontSize: '0.7rem',
+            color: '#00ff44'
+          }}>
+            ✓ HUD Interactive (separate component)
+          </div>
+          <div style={{ 
+            marginTop: '2px', 
+            fontSize: '0.7rem',
+            color: '#ffaa00'
+          }}>
+            ✓ Background Click-Through (separate background component)
+          </div>
+          <div style={{ 
+            marginTop: '2px', 
+            fontSize: '0.7rem',
+            color: '#667eea'
+          }}>
+            ✓ Independent Layering (z-index: background=999, HUD=1000)
+          </div>
+        </div>
+
+        {/* Interactive Test Buttons */}
+        <div style={{
+          display: 'flex',
+          gap: '10px',
+          marginTop: '10px',
+          justifyContent: 'center'
+        }}>
+          <button
+            onClick={() => console.log('Test button 1 clicked!')}
+            style={{
+              background: 'rgba(0, 255, 68, 0.2)',
+              border: '1px solid #00ff44',
+              color: '#00ff44',
+              padding: '6px 12px',
+              borderRadius: '4px',
+              cursor: 'pointer',
+              fontSize: '0.8rem',
+              transition: 'all 0.2s ease'
+            }}
+            onMouseEnter={(e) => {
+              e.target.style.background = 'rgba(0, 255, 68, 0.3)';
+              e.target.style.transform = 'scale(1.05)';
+            }}
+            onMouseLeave={(e) => {
+              e.target.style.background = 'rgba(0, 255, 68, 0.2)';
+              e.target.style.transform = 'scale(1)';
+            }}
+          >
+            Test 1
+          </button>
+          
+          <button
+            onClick={() => console.log('Test button 2 clicked!')}
+            style={{
+              background: 'rgba(255, 170, 0, 0.2)',
+              border: '1px solid #ffaa00',
+              color: '#ffaa00',
+              padding: '6px 12px',
+              borderRadius: '4px',
+              cursor: 'pointer',
+              fontSize: '0.8rem',
+              transition: 'all 0.2s ease'
+            }}
+            onMouseEnter={(e) => {
+              e.target.style.background = 'rgba(255, 170, 0, 0.3)';
+              e.target.style.transform = 'scale(1.05)';
+            }}
+            onMouseLeave={(e) => {
+              e.target.style.background = 'rgba(255, 170, 0, 0.2)';
+              e.target.style.transform = 'scale(1)';
+            }}
+          >
+            Test 2
+          </button>
         </div>
       </div>
-    </div>
+      </div>
+    </>
   );
 };
 

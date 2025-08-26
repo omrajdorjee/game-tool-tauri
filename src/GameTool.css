@@ -275,8 +275,9 @@ body {
   flex-wrap: wrap;
 }
 
-/* Overlay Styles */
-.overlay-container {
+/* Overlay Styles - New Separate Structure */
+
+.overlay-hud-container {
   position: fixed;
   top: 0;
   left: 0;
@@ -284,18 +285,8 @@ body {
   bottom: 0;
   width: 100vw;
   height: 100vh;
-  z-index: 1000;
-  pointer-events: none; /* Container allows click-through by default */
-}
-
-.overlay-background {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(29, 165, 136, 0.541); /* Subtle dim background */
-  pointer-events: none; /* Background always allows click-through */
+  z-index: 1000; /* Above the background */
+  pointer-events: none; /* Container is click-through */
 }
 
 .overlay-hud {
@@ -309,8 +300,14 @@ body {
   max-width: 400px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
   overflow: visible;
-  pointer-events: none; /* Start with click-through, will be toggled by JS */
-  transition: pointer-events 0.1s ease;
+  pointer-events: all; /* HUD is interactive */
+  transition: all 0.2s ease;
+}
+
+.overlay-hud:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.8);
+  border-color: rgba(255, 255, 255, 0.2);
 }
 
 .hud-header {
@@ -348,6 +345,12 @@ body {
   background: rgba(255, 0, 0, 0.3);
   border-color: rgba(255, 0, 0, 0.6);
   transform: scale(1.1);
+  box-shadow: 0 0 10px rgba(255, 0, 0, 0.3);
+}
+
+.hud-close:active {
+  transform: scale(0.95);
+  background: rgba(255, 0, 0, 0.5);
 }
 
 .stat-row {
@@ -355,6 +358,14 @@ body {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 15px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  transition: background-color 0.2s ease;
+}
+
+.stat-row:hover {
+  background: rgba(255, 255, 255, 0.05);
+  cursor: default;
 }
 
 .stat-label {

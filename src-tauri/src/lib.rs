@@ -137,20 +137,23 @@ async fn create_overlay_window(app_handle: tauri::AppHandle, display_id: u32, se
         (0.0, 0.0, 1920.0, 1080.0)
     };
     
-    // Create URL with settings parameters
+    // Create URL with settings parameters including display id for control from the frontend
     let settings_params = format!(
-        "?opacity={}&scale={}&position={}",
+        "?display_id={}&opacity={}&scale={}&position={}",
+        display_id,
         settings.opacity,
         settings.scale,
         settings.position
     );
     
-    let window = WebviewWindowBuilder::new(
+    // Create a dedicated BACKGROUND window that covers the entire display and is click-through.
+    let bg_label = format!("overlay-bg-{}", display_id);
+    let _bg_window = WebviewWindowBuilder::new(
         &app_handle,
-        format!("overlay-{}", display_id),
-        WebviewUrl::App(settings_params.into())
+        &bg_label,
+        WebviewUrl::App(format!("{}&overlay=bg", settings_params).into())
     )
-    .title("Game Overlay")
+    .title("Game Overlay Background")
     .inner_size(width, height)
     .position(pos_x, pos_y)
     .decorations(false)
@@ -160,56 +163,80 @@ async fn create_overlay_window(app_handle: tauri::AppHandle, display_id: u32, se
     .resizable(false)
     .fullscreen(true)
     .build()
-    .map_err(|e| format!("Failed to create overlay window: {}", e))?;
+    .map_err(|e| format!("Failed to create overlay background window: {}", e))?;
 
-    // Enable click-through after window creation
-    window.set_ignore_cursor_events(true)
-        .map_err(|e| format!("Failed to set click-through: {}", e))?;
-    
+    // Make it click-through at OS level (so the game remains interactive beneath it)
+    if let Some(w) = app_handle.get_webview_window(&bg_label) {
+        let _ = w.set_ignore_cursor_events(true);
+    }
+
+    // Create a smaller HUD window that stays on top and is interactive.
+    let hud_label = format!("overlay-hud-{}", display_id);
+
+    // Estimate HUD size based on scale
+    let base_width: f64 = 400.0 * settings.scale;
+    let base_height: f64 = 320.0 * settings.scale;
+    let padding: f64 = 50.0;
+
+    // Compute HUD position within target display
+    let (hud_x, hud_y) = match settings.position.as_str() {
+        "top-left" => (pos_x + padding, pos_y + padding),
+        "top-right" => (pos_x + width - base_width - padding, pos_y + padding),
+        "bottom-left" => (pos_x + padding, pos_y + height - base_height - padding),
+        "bottom-right" => (pos_x + width - base_width - padding, pos_y + height - base_height - padding),
+        "center" => (pos_x + (width - base_width) / 2.0, pos_y + (height - base_height) / 2.0),
+        _ => (pos_x + padding, pos_y + padding),
+    };
+
+    WebviewWindowBuilder::new(
+        &app_handle,
+        &hud_label,
+        WebviewUrl::App(format!("{}&overlay=hud", settings_params).into())
+    )
+    .title("Game Overlay HUD")
+    .inner_size(base_width, base_height)
+    .position(hud_x, hud_y)
+    .decorations(false)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .transparent(true)
+    .resizable(false)
+    .build()
+    .map_err(|e| format!("Failed to create overlay HUD window: {}", e))?;
+
     Ok(())
 }
 
 #[tauri::command]
 async fn close_overlay_window(app_handle: tauri::AppHandle, display_id: u32) -> Result<(), String> {
-    let window_label = format!("overlay-{}", display_id);
-    
-    if let Some(window) = app_handle.get_webview_window(&window_label) {
-        window.close().map_err(|e| format!("Failed to close overlay: {}", e))?;
+    let hud_label = format!("overlay-hud-{}", display_id);
+    let bg_label = format!("overlay-bg-{}", display_id);
+
+    if let Some(window) = app_handle.get_webview_window(&hud_label) {
+        window.close().map_err(|e| format!("Failed to close overlay HUD: {}", e))?;
     }
-    
+    if let Some(window) = app_handle.get_webview_window(&bg_label) {
+        window.close().map_err(|e| format!("Failed to close overlay background: {}", e))?;
+    }
+
     Ok(())
 }
 
 #[tauri::command]
 async fn update_overlay_settings(app_handle: tauri::AppHandle, display_id: u32, settings: OverlaySettings) -> Result<(), String> {
-    let window_label = format!("overlay-{}", display_id);
-    
-    if let Some(window) = app_handle.get_webview_window(&window_label) {
-        // Navigate to new URL with updated settings
-        let settings_params = format!(
-            "?opacity={}&scale={}&position={}",
-            settings.opacity,
-            settings.scale,
-            settings.position
-        );
-        
-        // For now, we'll close and recreate the window with new settings
-        // In a more advanced implementation, you could send messages to the overlay
-        window.close().map_err(|e| format!("Failed to close overlay for update: {}", e))?;
-        
-        // Small delay to ensure window is closed
-        tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
-        
-        // Recreate with new settings
-        create_overlay_window(app_handle, display_id, settings).await?;
-    }
+    // Close both HUD and background and recreate with new settings
+    let _ = close_overlay_window(app_handle.clone(), display_id).await;
+    // Small delay to ensure windows are closed
+    tokio::time::sleep(tokio::time::Duration::from_millis(100)).await;
+    create_overlay_window(app_handle, display_id, settings).await?;
     
     Ok(())
 }
 
 #[tauri::command]
 async fn toggle_overlay_click_through(app_handle: tauri::AppHandle, display_id: u32, ignore_clicks: bool) -> Result<(), String> {
-    let window_label = format!("overlay-{}", display_id);
+    // Target the background overlay window for click-through toggling
+    let window_label = format!("overlay-bg-{}", display_id);
     if let Some(window) = app_handle.get_webview_window(&window_label) {
         window.set_ignore_cursor_events(ignore_clicks)
             .map_err(|e| format!("Failed to toggle click-through: {}", e))?;
@@ -233,6 +260,44 @@ async fn get_game_stats(_game_id: String) -> Result<GameStats, String> {
     })
 }
 
+#[tauri::command]
+async fn set_window_click_through_native(app_handle: tauri::AppHandle, enable: bool) -> Result<(), String> {
+    // Get the main window
+    if let Some(main_window) = app_handle.get_webview_window("main") {
+        #[cfg(target_os = "windows")]
+        {
+            use windows::Win32::Foundation::HWND;
+            use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongW, SetWindowLongW, GWL_EXSTYLE, WS_EX_LAYERED, WS_EX_TRANSPARENT};
+
+            // Get the native window handle using Tauri's hwnd method
+            if let Ok(hwnd) = main_window.hwnd() {
+                let hwnd = HWND(hwnd.0 as _);
+                
+                unsafe {
+                    // Get current extended window styles
+                    let current_style = GetWindowLongW(hwnd, GWL_EXSTYLE);
+                    
+                    if enable {
+                        // Add transparent and layered styles for click-through
+                        let new_style = current_style | WS_EX_LAYERED.0 as i32 | WS_EX_TRANSPARENT.0 as i32;
+                        SetWindowLongW(hwnd, GWL_EXSTYLE, new_style);
+                    } else {
+                        // Remove transparent style but keep layered for proper rendering
+                        let new_style = (current_style | WS_EX_LAYERED.0 as i32) & !(WS_EX_TRANSPARENT.0 as i32);
+                        SetWindowLongW(hwnd, GWL_EXSTYLE, new_style);
+                    }
+                }
+                
+                return Ok(());
+            }
+        }
+        
+        return Err("Failed to get window handle".to_string());
+    }
+    
+    Err("Failed to get main window".to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -245,6 +310,7 @@ pub fn run() {
             close_overlay_window,
             update_overlay_settings,
             toggle_overlay_click_through,
+            set_window_click_through_native,
             get_game_stats
         ])
         .run(tauri::generate_context!())
